@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>舞萌谱面预览 - Maimai Chart Preview</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      overflow: hidden;
+      height: 100vh;
+    }
+    .app { display: flex; height: 100vh; }
+    .canvas-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      min-width: 0;
+    }
+    #chart-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 0;
+    }
+    .controls-panel {
+      width: 320px;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      background: #0f172a;
+      border-left: 1px solid #334155;
+    }
+    .panel-header {
+      padding: 16px;
+      background: #0f172a;
+      border-bottom: 1px solid #334155;
+    }
+    .panel-header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .panel-header .subtitle {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+    .panel-section {
+      padding: 12px 16px;
+      border-bottom: 1px solid #334155;
+    }
+    .panel-section label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #94a3b8;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    textarea, input[type="text"], input[type="url"], select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 13px;
+      font-family: 'Courier New', Courier, monospace;
+      resize: vertical;
+    }
+    textarea:focus, input:focus, select:focus {
+      outline: none;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+    }
+    textarea { min-height: 120px; }
+    input[type="text"], input[type="url"] { font-family: inherit; }
+    select { font-family: inherit; cursor: pointer; }
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+    .btn {
+      flex: 1;
+      padding: 8px 12px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-primary { background: #3b82f6; color: #fff; }
+    .btn-primary:hover { background: #2563eb; }
+    .btn-danger { background: #ef4444; color: #fff; }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-outline { background: transparent; border: 1px solid #475569; color: #cbd5e1; }
+    .btn-outline:hover { background: #334155; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .playback-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 16px;
+      flex-wrap: wrap;
+    }
+    .btn-icon {
+      width: 30px;
+      height: 30px;
+      border: none;
+      border-radius: 50%;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      color: #94a3b8;
+      transition: background 0.15s, color 0.15s;
+      flex-shrink: 0;
+    }
+    .btn-icon:hover { background: rgba(148,163,184,0.15); color: #e2e8f0; }
+    .btn-icon.play-btn {
+      background: #3b82f6;
+      color: #fff;
+      width: 38px;
+      height: 38px;
+      font-size: 18px;
+      box-shadow: 0 2px 8px rgba(59,130,246,0.35);
+    }
+    .btn-icon.play-btn:hover { background: #2563eb; }
+    .btn-separator {
+      width: 1px;
+      height: 22px;
+      background: #334155;
+      margin: 0 4px;
+      flex-shrink: 0;
+    }
+    .hi-speed {
+      margin-left: auto;
+      font-size: 13px;
+      font-weight: 600;
+      color: #f8fafc;
+      background: rgba(59,130,246,0.15);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-family: monospace;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .playback-card {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto 2px;
+      border: 1px solid #334155;
+      border-top: none;
+      border-radius: 0 0 12px 12px;
+      background: #0f172a;
+      overflow: visible;
+      flex-shrink: 0;
+    }
+    #chart-info {
+      font-size: 12px;
+      color: #94a3b8;
+      padding: 4px 16px 2px;
+      line-height: 1.5;
+      min-height: 24px;
+    }
+    .note-count-bar {
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+      touch-action: none;
+      container-type: inline-size;
+    }
+    .nc-graph-area {
+      position: relative;
+      width: 100%;
+      height: 32px;
+    }
+    .nc-graph-bars {
+      position: absolute;
+      left: 0; right: 0;
+      top: 6px;
+      height: 20px;
+      display: flex;
+      align-items: flex-end;
+    }
+    .nc-bar {
+      flex: 1;
+      display: flex;
+      flex-direction: column-reverse;
+    }
+    .nc-bar-empty { flex: 1; }
+    .nc-time-markers {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .nc-time-marker {
+      position: absolute;
+      top: 14px;
+      bottom: 0;
+      width: 1px;
+      background-image: repeating-linear-gradient(to bottom, #64748b 0, #64748b 2px, transparent 2px, transparent 5px);
+    }
+    .nc-time-labels {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 12px;
+      pointer-events: none;
+    }
+    .nc-time-label {
+      position: absolute;
+      top: 0;
+      font-size: 8px;
+      color: #64748b;
+      font-family: monospace;
+    }
+    .nc-measure-ruler {
+      position: relative;
+      height: 14px;
+    }
+    .nc-measure-ticks {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .nc-measure-tick {
+      position: absolute;
+      top: 0;
+      width: 1px;
+    }
+    .nc-measure-tick.major { background: #3b82f6; height: 6px; }
+    .nc-measure-tick.medium { background: #475569; height: 4px; }
+    .nc-measure-tick.small { background: #334155; height: 2px; }
+    .nc-measure-labels {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .nc-measure-label {
+      position: absolute;
+      font-size: 8px;
+      color: #3b82f6;
+      font-family: monospace;
+      top: 6px;
+    }
+    .nc-playhead {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 2px;
+      border-radius: 2px;
+      background: #fff;
+      box-shadow: 0 0 8px rgba(255,255,255,0.8);
+      z-index: 20;
+      pointer-events: none;
+      will-change: transform;
+    }
+    .nc-playhead-label {
+      position: absolute;
+      left: 0;
+      top: 34px;
+      font-size: 10px;
+      font-family: monospace;
+      font-weight: 700;
+      background: #fff;
+      color: #0f172a;
+      padding: 1px 5px;
+      border-radius: 3px;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 20;
+      will-change: transform;
+    }
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+    }
+    .toggle-row span {
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    .toggle-switch {
+      position: relative;
+      width: 40px;
+      height: 22px;
+    }
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: #475569;
+      border-radius: 22px;
+      transition: 0.2s;
+    }
+    .toggle-slider::before {
+      content: '';
+      position: absolute;
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    input:checked + .toggle-slider { background: #3b82f6; }
+    input:checked + .toggle-slider::before { transform: translateX(18px); }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .slider-row span { font-size: 12px; color: #94a3b8; min-width: 44px; }
+    .slider-row input[type="range"] { flex: 1; accent-color: #3b82f6; }
+    .kbd-hint {
+      display: inline-block;
+      background: #334155;
+      color: #94a3b8;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+      margin-left: 6px;
+    }
+    .search-input-wrap {
+      position: relative;
+    }
+    .search-input-wrap input {
+      padding-right: 32px;
+    }
+    .search-clear {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 14px;
+      padding: 4px 8px;
+      visibility: hidden;
+    }
+    .search-clear.visible { visibility: visible; }
+    .song-list {
+      max-height: 300px;
+      overflow-y: auto;
+      margin-top: 8px;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      background: #0f172a;
+    }
+    .song-list::-webkit-scrollbar { width: 6px; }
+    .song-list::-webkit-scrollbar-track { background: #0f172a; }
+    .song-list::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+    .song-item {
+      padding: 8px 10px;
+      cursor: pointer;
+      border-bottom: 1px solid #1e293b;
+      transition: background 0.1s;
+    }
+    .song-item:hover { background: #1e293b; }
+    .song-item.active { background: rgba(59,130,246,0.15); border-left: 3px solid #3b82f6; }
+    .song-item .song-title { font-size: 13px; font-weight: 600; }
+    .song-item .song-title .id { color: #64748b; font-size: 11px; font-family: monospace; }
+    .song-item .song-meta { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .song-item .song-aliases { font-size: 10px; color: #64748b; margin-top: 1px; }
+    .jacket-thumb {
+      width: 44px;
+      height: 44px;
+      border-radius: 6px;
+      object-fit: cover;
+      float: left;
+      margin-right: 10px;
+      background: #1e293b;
+    }
+    .difficulty-picks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 8px 10px;
+      border-bottom: 1px solid #1e293b;
+      background: #0a0f1a;
+    }
+    .diff-badge {
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1.5px solid transparent;
+      transition: all 0.15s;
+    }
+    .diff-badge:hover { filter: brightness(1.2); }
+    .diff-badge.active { border-color: #fff; }
+    .loading-indicator {
+      text-align: center;
+      padding: 12px;
+      color: #64748b;
+      font-size: 12px;
+    }
+    .error-text { color: #ef4444; font-size: 12px; padding: 8px; }
+    .section-tabs {
+      display: flex;
+      gap: 0;
+      margin-bottom: 8px;
+      border-bottom: 2px solid #334155;
+    }
+    .section-tab {
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #64748b;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: all 0.15s;
+    }
+    .section-tab:hover { color: #94a3b8; }
+    .section-tab.active { color: #3b82f6; border-bottom-color: #3b82f6; }
+    .section-tab-content { display: none; }
+    .section-tab-content.active { display: block; }
+  @media (max-width: 768px) {
+      body { overflow: auto; }
+      .app {
+        flex-direction: column;
+        height: auto;
+        min-height: 100vh;
+      }
+      .canvas-panel {
+        flex: none;
+        width: 100%;
+        height: 55vh;
+        min-height: 300px;
+        display: flex;
+      }
+      #chart-container {
+        flex: 1;
+      }
+      .playback-card {
+        max-width: none;
+        margin: 0;
+        border-radius: 0;
+      }
+      .controls-panel {
+        width: 100%;
+        border-left: none;
+        border-top: 1px solid #334155;
+        overflow-y: visible;
+      }
+      .playback-bar {
+        gap: 4px;
+        padding: 8px 10px;
+      }
+      .btn-icon {
+        width: 32px;
+        height: 32px;
+        font-size: 13px;
+      }
+      .btn-icon.play-btn {
+        width: 40px;
+        height: 40px;
+        font-size: 18px;
+      }
+      .btn-separator { margin: 0 2px; }
+      .panel-section { padding: 10px 12px; }
+      .panel-header { padding: 12px; }
+      .panel-header h1 { font-size: 16px; }
+      textarea { min-height: 80px; }
+      .song-list { max-height: 200px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="canvas-panel">
+    <div id="chart-container"></div>
+    <div class="playback-card">
+      <div id="chart-info">未加载谱面</div>
+      <div class="note-count-bar" id="note-count-bar" style="display:none">
+        <div class="nc-graph-area">
+          <div class="nc-time-labels"></div>
+          <div class="nc-time-markers"></div>
+          <div class="nc-graph-bars"></div>
+        </div>
+        <div class="nc-measure-ruler">
+          <div class="nc-measure-ticks"></div>
+          <div class="nc-measure-labels"></div>
+          <div class="nc-time-markers"></div>
+        </div>
+        <div class="nc-playhead"></div>
+        <div class="nc-playhead-label"></div>
+      </div>
+      <div class="playback-bar">
+        <button class="btn-icon" onclick="stepMeasure(-1)" title="上一小节 (Shift+←)">⏪</button>
+        <button class="btn-icon" onclick="stepPosition(-1)" title="后退一拍">⏮</button>
+        <button class="btn-icon play-btn" id="play-btn" onclick="togglePlayback()" title="播放/暂停 (Space)">▶</button>
+        <button class="btn-icon" onclick="stepPosition(1)" title="前进一拍">⏭</button>
+        <button class="btn-icon" onclick="stepMeasure(1)" title="下一小节 (Shift+→)">⏩</button>
+        <div class="btn-separator"></div>
+        <button class="btn-icon" onclick="restartPlayback()" title="重新播放当前小节 (R)">↺</button>
+        <button class="btn-icon" onclick="toggleFullscreen()" title="全屏 (F)">⛶</button>
+        <span class="hi-speed" title="流速 (↑↓ 调节)"><span id="hi-speed-value">6.00</span>x</span>
+      </div>
+    </div>
+  </div>
+  <div class="controls-panel">
+    <div class="panel-header">
+      <h1>舞萌谱面预览</h1>
+      <div class="subtitle">Maimai Chart Preview · p5.js</div>
+    </div>
+
+    <div class="panel-section" style="padding:8px 12px">
+      <div class="slider-row">
+        <span>流速</span>
+        <input type="range" id="hi-speed-slider" min="3" max="9" step="0.25" value="6" oninput="onHiSpeedChange()">
+        <span id="hi-speed-display">6.00</span>
+      </div>
+      <div class="slider-row" style="margin-top:8px">
+        <span>播放速度</span>
+        <input type="range" id="playback-speed" min="0.1" max="1" step="0.05" value="1" oninput="onPlaybackSpeedChange()">
+        <span id="playback-speed-display">1.00x</span>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <label>谱面源 <span style="font-weight:400;color:#64748b;font-size:11px">数据来自 maimai.lxns.net</span></label>
+      <div class="section-tabs">
+        <div class="section-tab active" onclick="switchTab('online')">在线搜索</div>
+        <div class="section-tab" onclick="switchTab('manual')">手动输入</div>
+      </div>
+
+      <div class="section-tab-content active" id="tab-online">
+        <div class="search-input-wrap">
+          <input type="text" id="song-search" placeholder="搜索曲目（支持曲名、艺术家、别名、ID）..."
+                 oninput="onSongSearchInput()" onkeydown="return onSongSearchKey(event)">
+          <button class="search-clear" id="search-clear-btn" onclick="clearSongSearch()">✕</button>
+        </div>
+        <div id="song-results"></div>
+        <div id="song-loading" class="loading-indicator" style="display:none">正在加载曲目数据…</div>
+        <div id="song-error" class="error-text" style="display:none"></div>
+      </div>
+
+      <div class="section-tab-content" id="tab-manual">
+        <textarea id="simai-input" placeholder="粘贴 Simai 格式谱面..."></textarea>
+        <div class="btn-row">
+          <select id="difficulty-select">
+            <option value="4">EXPERT</option>
+          </select>
+          <button class="btn btn-primary" onclick="handleLoadChart()">加载谱面</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <label>音乐 URL（可选）</label>
+      <div class="btn-row">
+        <input type="text" id="music-url" placeholder="https://...music.mp3">
+        <button class="btn btn-outline" style="flex:0 0 auto" onclick="handleLoadMusic()">加载</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <label>渲染设置</label>
+
+      <div class="toggle-row">
+        <span>镜像模式</span>
+        <select id="mirror-mode" onchange="onConfigChange()" style="width:auto;padding:4px 8px;font-size:12px">
+          <option value="none">无</option>
+          <option value="horizontal">水平 (左右)</option>
+          <option value="vertical">垂直 (上下)</option>
+          <option value="rotate180">旋转180°</option>
+        </select>
+      </div>
+
+      <div class="toggle-row">
+        <span>判定线</span>
+        <select id="judgment-line" onchange="onConfigChange()" style="width:auto;padding:4px 8px;font-size:12px">
+          <option value="simple">简易</option>
+          <option value="noLine">无线</option>
+          <option value="blind">盲打</option>
+        </select>
+      </div>
+
+      <div class="toggle-row">
+        <span>旋转 Slide 星星</span>
+        <label class="toggle-switch"><input type="checkbox" id="slide-rotation" checked onchange="onConfigChange()"><span class="toggle-slider"></span></label>
+      </div>
+
+      <div class="toggle-row">
+        <span>粉色 Slide 起点</span>
+        <label class="toggle-switch"><input type="checkbox" id="pink-slide-start" onchange="onConfigChange()"><span class="toggle-slider"></span></label>
+      </div>
+
+      <div class="toggle-row">
+        <span>高亮保护套 Note</span>
+        <label class="toggle-switch"><input type="checkbox" id="highlight-ex" onchange="onConfigChange()"><span class="toggle-slider"></span></label>
+      </div>
+
+      <div class="toggle-row">
+        <span>正常色绝赞 Slide</span>
+        <label class="toggle-switch"><input type="checkbox" id="normal-break-slide" onchange="onConfigChange()"><span class="toggle-slider"></span></label>
+      </div>
+
+      <div class="toggle-row">
+        <span>DDR 判定线色彩</span>
+        <label class="toggle-switch"><input type="checkbox" id="ddr-color" onchange="onConfigChange()"><span class="toggle-slider"></span></label>
+      </div>
+
+      <div class="toggle-row">
+        <span>DDR 扩展色彩</span>
+        <label class="toggle-switch"><input type="checkbox" id="ddr-extended" onchange="onConfigChange()"><span class="toggle-slider"></span></label>
+      </div>
+
+      <div class="toggle-row">
+        <span>彩虹 BPM</span>
+        <label class="toggle-switch"><input type="checkbox" id="rainbow-bpm" onchange="onConfigChange()"><span class="toggle-slider"></span></label>
+      </div>
+
+      <div class="toggle-row">
+        <span>显示 Break 序号</span>
+        <label class="toggle-switch"><input type="checkbox" id="show-break-index" onchange="onConfigChange()"><span class="toggle-slider"></span></label>
+      </div>
+
+      <div class="toggle-row">
+        <span>保持固定流速</span>
+        <label class="toggle-switch"><input type="checkbox" id="always-keep" onchange="onConfigChange()"><span class="toggle-slider"></span></label>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <label>音频设置</label>
+
+      <div class="toggle-row">
+        <span>正解音</span>
+        <label class="toggle-switch"><input type="checkbox" id="sound-enabled" checked onchange="onConfigChange()"><span class="toggle-slider"></span></label>
+      </div>
+
+      <div class="slider-row" style="margin-top:8px">
+        <span>音量</span>
+        <input type="range" id="sound-volume" min="0" max="1" step="0.05" value="0.5" oninput="onConfigChange()">
+        <span id="sound-volume-val">50%</span>
+      </div>
+
+      <div class="slider-row" style="margin-top:8px">
+        <span>正解音偏移</span>
+        <input type="range" id="sound-offset" min="-200" max="200" step="5" value="0" oninput="onConfigChange()">
+        <span id="sound-offset-val">0ms</span>
+      </div>
+
+      <div class="slider-row" style="margin-top:8px">
+        <span>音乐音量</span>
+        <input type="range" id="music-volume" min="0" max="1" step="0.05" value="0.8" oninput="onMusicVolumeChange()">
+        <span id="music-volume-val">80%</span>
+      </div>
+
+      <div class="slider-row" style="margin-top:8px">
+        <span>音乐偏移</span>
+        <input type="range" id="music-offset" min="-2000" max="2000" step="10" value="0" oninput="onMusicOffsetChange()">
+        <span id="music-offset-val">0ms</span>
+      </div>
+    </div>
+
+    <div class="panel-section" style="font-size:12px;color:#64748b">
+      <strong>快捷键</strong><br>
+      <span class="kbd-hint">Space</span> 播放/暂停
+      <span class="kbd-hint">R</span> 重播当前位置<br>
+      <span class="kbd-hint">← →</span> 步进拍
+      <span class="kbd-hint">Shift+←→</span> 步进小节<br>
+      <span class="kbd-hint">↑ ↓</span> 调节流速
+      <span class="kbd-hint">F</span> 全屏
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+<script src="js/constants.js"></script>
+<script src="js/types.js"></script>
+<script src="js/chart-parser.js"></script>
+<script src="js/chart-source.js"></script>
+<script src="js/renderers.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/sketch.js"></script>
+
+<script>
+var selectedSong = null;
+var songPicks = [];
+var activePick = null;
+var searchTimeout = null;
+
+var PREVIEW_URL_PARAMS = { song: 'song', kind: 'kind', diff: 'diff' };
+
+function updateUrlParams() {
+  var params = new URLSearchParams();
+  if (selectedSong) {
+    params.set(PREVIEW_URL_PARAMS.song, String(selectedSong.id));
+  }
+  if (activePick) {
+    params.set(PREVIEW_URL_PARAMS.kind, activePick.kind);
+    params.set(PREVIEW_URL_PARAMS.diff, String(activePick.chartDifficulty));
+  }
+  var next = params.toString();
+  var current = window.location.search.replace(/^\?/, '');
+  if (next !== current) {
+    var url = window.location.pathname + (next ? '?' + next : '');
+    window.history.replaceState(null, '', url);
+  }
+}
+
+function parseUrlParams() {
+  var sp = new URLSearchParams(window.location.search);
+  var rawSong = sp.get(PREVIEW_URL_PARAMS.song);
+  var songId = rawSong && /^\d+$/.test(rawSong) ? parseInt(rawSong, 10) : null;
+  var kindRaw = sp.get(PREVIEW_URL_PARAMS.kind);
+  var kind = (kindRaw === 'standard' || kindRaw === 'dx' || kindRaw === 'utage') ? kindRaw : null;
+  var rawDiff = sp.get(PREVIEW_URL_PARAMS.diff);
+  var d = rawDiff ? parseInt(rawDiff, 10) : NaN;
+  var diff = Number.isInteger(d) && d >= 1 && d <= 6 ? d : null;
+  return { songId: songId, kind: kind, diff: diff };
+}
+
+function tryAutoLoadFromUrl() {
+  var params = parseUrlParams();
+  if (!params.songId) return;
+  if (!ChartSource.isLoaded()) return;
+
+  var songs = ChartSource.getSongs();
+  for (var i = 0; i < songs.length; i++) {
+    if (songs[i].id === params.songId) {
+      selectedSong = songs[i];
+      break;
+    }
+  }
+  if (!selectedSong) return;
+
+  songPicks = ChartSource.buildPicks(selectedSong);
+  renderSongWithPicks('');
+
+  if (params.kind && params.diff) {
+    for (var j = 0; j < songPicks.length; j++) {
+      if (songPicks[j].kind === params.kind && songPicks[j].chartDifficulty === params.diff) {
+        loadPick(j);
+        return;
+      }
+    }
+  }
+
+  document.getElementById('chart-info').innerHTML = '已选择: ' + escapeHtml(selectedSong.title) + ' · ' + escapeHtml(selectedSong.artist) + ' — 请选择难度';
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.section-tab').forEach(function(t) { t.classList.remove('active'); });
+  document.querySelectorAll('.section-tab-content').forEach(function(c) { c.classList.remove('active'); });
+  if (tab === 'online') {
+    document.querySelectorAll('.section-tab')[0].classList.add('active');
+    document.getElementById('tab-online').classList.add('active');
+  } else {
+    document.querySelectorAll('.section-tab')[1].classList.add('active');
+    document.getElementById('tab-manual').classList.add('active');
+  }
+}
+
+(function initCatalog() {
+  if (!ChartSource.isLoaded()) {
+    var loadingEl = document.getElementById('song-loading');
+    if (loadingEl) loadingEl.style.display = 'block';
+    ChartSource.loadCatalog().then(function() {
+      if (loadingEl) loadingEl.style.display = 'none';
+      tryAutoLoadFromUrl();
+    }).catch(function(err) {
+      if (loadingEl) loadingEl.style.display = 'none';
+      var errorEl = document.getElementById('song-error');
+      if (errorEl) { errorEl.textContent = String(ChartSource.getLoadError() || err.message); errorEl.style.display = 'block'; }
+    });
+  }
+})();
+
+function onSongSearchInput() {
+  var q = document.getElementById('song-search').value;
+  var clearBtn = document.getElementById('search-clear-btn');
+  clearBtn.classList.toggle('visible', q.length > 0);
+
+  if (searchTimeout) clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(function() {
+    renderSongResults(q);
+  }, 150);
+}
+
+function onSongSearchKey(e) {
+  if (e.key === 'Escape') {
+    clearSongSearch();
+    return false;
+  }
+}
+
+function clearSongSearch() {
+  document.getElementById('song-search').value = '';
+  document.getElementById('search-clear-btn').classList.remove('visible');
+  document.getElementById('song-results').innerHTML = '';
+  selectedSong = null;
+  songPicks = [];
+  activePick = null;
+}
+
+function renderSongResults(query) {
+  var container = document.getElementById('song-results');
+  if (!query.trim()) {
+    container.innerHTML = '';
+    return;
+  }
+
+  if (!ChartSource.isLoaded()) {
+    container.innerHTML = '<div class="loading-indicator">曲目数据加载中…</div>';
+    return;
+  }
+
+  var results = ChartSource.searchSongs(query);
+  if (results.length === 0) {
+    container.innerHTML = '<div class="loading-indicator">无匹配结果</div>';
+    return;
+  }
+
+  var html = '<div class="song-list">';
+  for (var i = 0; i < results.length; i++) {
+    var song = results[i];
+    var aliases = ChartSource.getAliases(song.id);
+    var aliasText = aliases.length > 0 ? '别名：' + aliases.slice(0, 4).join(' / ') : '';
+    var summary = ChartSource.summaryLine(song);
+    var activeClass = (selectedSong && selectedSong.id === song.id) ? ' active' : '';
+    html += '<div class="song-item' + activeClass + '" onclick="selectSong(' + song.id + ')">';
+    html += '<img class="jacket-thumb" src="' + escapeHtml(ChartSource.getJacketUrl(song.id)) + '" alt="" onerror="this.style.display=\'none\'">';
+    html += '<div class="song-title">' + escapeHtml(song.title) + ' <span class="id">#' + song.id + '</span></div>';
+    html += '<div class="song-meta">' + escapeHtml(song.artist) + '</div>';
+    html += '<div class="song-meta">' + escapeHtml(summary) + '</div>';
+    if (aliasText) html += '<div class="song-aliases">' + escapeHtml(aliasText) + '</div>';
+    html += '</div>';
+  }
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+function selectSong(songId) {
+  var songs = ChartSource.getSongs();
+  for (var i = 0; i < songs.length; i++) {
+    if (songs[i].id === songId) {
+      selectedSong = songs[i];
+      break;
+    }
+  }
+  if (!selectedSong) return;
+
+  songPicks = ChartSource.buildPicks(selectedSong);
+  activePick = null;
+
+  renderSongWithPicks(document.getElementById('song-search').value);
+
+  document.getElementById('chart-info').innerHTML = '已选择: ' + escapeHtml(selectedSong.title) + ' · ' + escapeHtml(selectedSong.artist) + ' — 请选择难度';
+  updateUrlParams();
+}
+
+function renderSongWithPicks(query) {
+  var container = document.getElementById('song-results');
+  if (!query.trim() || !ChartSource.isLoaded()) { container.innerHTML = ''; return; }
+
+  var results = ChartSource.searchSongs(query);
+  if (results.length === 0) { container.innerHTML = '<div class="loading-indicator">无匹配结果</div>'; return; }
+
+  var html = '';
+
+  if (songPicks.length) {
+    html += '<div class="difficulty-picks">';
+    for (var i = 0; i < songPicks.length; i++) {
+      var pick = songPicks[i];
+      var isActive = activePick && activePick.chartFileId === pick.chartFileId && activePick.chartDifficulty === pick.chartDifficulty;
+      var color = getDifficultyColor(pick.chartDifficulty);
+      html += '<span class="diff-badge' + (isActive ? ' active' : '') + '" style="background:' + color + ';color:' + textColorForBg(color) + '" onclick="event.stopPropagation();loadPick(' + i + ')">' + escapeHtml(pick.label) + '</span>';
+    }
+    html += '</div>';
+  }
+
+  html += '<div class="song-list">';
+  for (var j = 0; j < results.length; j++) {
+    var song = results[j];
+    var aliases = ChartSource.getAliases(song.id);
+    var aliasText = aliases.length > 0 ? '别名：' + aliases.slice(0, 4).join(' / ') : '';
+    var summary = ChartSource.summaryLine(song);
+    var activeClass = (selectedSong && selectedSong.id === song.id) ? ' active' : '';
+    html += '<div class="song-item' + activeClass + '" onclick="selectSong(' + song.id + ')">';
+    html += '<img class="jacket-thumb" src="' + escapeHtml(ChartSource.getJacketUrl(song.id)) + '" alt="" onerror="this.style.display=\'none\'">';
+    html += '<div class="song-title">' + escapeHtml(song.title) + ' <span class="id">#' + song.id + '</span></div>';
+    html += '<div class="song-meta">' + escapeHtml(song.artist) + '</div>';
+    html += '<div class="song-meta">' + escapeHtml(summary) + '</div>';
+    if (aliasText) html += '<div class="song-aliases">' + escapeHtml(aliasText) + '</div>';
+    html += '</div>';
+  }
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+function renderSongResults(query) {
+  renderSongWithPicks(query);
+}
+
+function loadPick(index) {
+  var pick = songPicks[index];
+  if (!pick) return;
+  activePick = pick;
+  renderSongWithPicks(document.getElementById('song-search').value);
+
+  document.getElementById('chart-info').innerHTML = '正在加载 ' + escapeHtml(pick.label) + '…';
+
+  ChartSource.fetchChartText(pick.chartFileId).then(function(simaiText) {
+    document.getElementById('chart-info').innerHTML =
+      '加载完成: ' + escapeHtml(pick.song.title) + ' · ' + escapeHtml(pick.label);
+
+    document.getElementById('simai-input').value = simaiText;
+
+    var available = getAvailableDifficulties(simaiText);
+    var diff = pick.chartDifficulty;
+    if (!available[diff]) {
+      var availList = Object.keys(available).map(Number).sort(function(a,b){return b-a});
+      diff = availList[0] || diff;
+    }
+
+    var sel = document.getElementById('difficulty-select');
+    var difficulties = Object.keys(available).map(Number).sort(function(a,b){return a-b});
+    sel.innerHTML = '';
+    for (var i = 0; i < difficulties.length; i++) {
+      var d = difficulties[i];
+      var name = (window.DIFFICULTY_NAMES_FULL && window.DIFFICULTY_NAMES_FULL[d]) ? window.DIFFICULTY_NAMES_FULL[d] : 'Level ' + d;
+      var opt = document.createElement('option');
+      opt.value = d;
+      opt.textContent = name;
+      if (d === diff) opt.selected = true;
+      sel.appendChild(opt);
+    }
+
+    loadChart(simaiText, diff);
+
+    var musicUrl = ChartSource.getMusicUrl(pick.chartFileId);
+    document.getElementById('music-url').value = musicUrl;
+    loadMusic(musicUrl);
+    updateUrlParams();
+  }).catch(function(err) {
+    document.getElementById('chart-info').innerHTML =
+      '<span style="color:#ef4444">加载失败: ' + escapeHtml(String(err.message || err)) + '</span>';
+  });
+}
+
+var DIFF_COLORS = {
+  2: '#22c55e', 3: '#eab308', 4: '#f97316', 5: '#ef4444', 6: '#c084fc'
+};
+function getDifficultyColor(diff) {
+  return DIFF_COLORS[diff] || '#64748b';
+}
+
+function textColorForBg(bgHex) {
+  var h = bgHex.replace('#', '').trim();
+  if (h.length !== 6) return '#ffffff';
+  var r = parseInt(h.slice(0,2),16)/255, g = parseInt(h.slice(2,4),16)/255, b = parseInt(h.slice(4,6),16)/255;
+  var lin = function(c) { return (c<=0.03928)?c/12.92:Math.pow((c+0.055)/1.055,2.4); };
+  var L = 0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);
+  return L>0.55?'#0f172a':'#ffffff';
+}
+
+function createElementFromHTML(html) {
+  var div = document.createElement('div');
+  div.innerHTML = html;
+  return div.firstChild;
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function handleLoadChart() {
+  var simaiText = document.getElementById('simai-input').value;
+  var difficulty = parseInt(document.getElementById('difficulty-select').value) || 4;
+  var result = loadChart(simaiText, difficulty);
+  if (result && result.success) {
+    window._loadedSuccess = true;
+  } else if (result) {
+    document.getElementById('chart-info').innerHTML =
+      '<span style="color:#ef4444">解析失败: ' + escapeHtml(String(result.error)) + '</span>';
+  }
+}
+
+function handleLoadMusic() {
+  var url = document.getElementById('music-url').value.trim();
+  if (url) {
+    loadMusic(url);
+  }
+}
+
+function onConfigChange() {
+  config.alwaysKeepHiSpeed = document.getElementById('always-keep').checked;
+  config.mirrorMode = document.getElementById('mirror-mode').value;
+  config.judgmentLineDesign = document.getElementById('judgment-line').value;
+  config.slideRotation = document.getElementById('slide-rotation').checked;
+  config.pinkSlideStart = document.getElementById('pink-slide-start').checked;
+  config.highlightExNotes = document.getElementById('highlight-ex').checked;
+  config.normalColorBreakSlide = document.getElementById('normal-break-slide').checked;
+  config.ddrColorMode = document.getElementById('ddr-color').checked;
+  config.ddrColorExtended = document.getElementById('ddr-extended').checked;
+  config.rainbowBpm = document.getElementById('rainbow-bpm').checked;
+  config.showBreakIndex = document.getElementById('show-break-index').checked;
+  config.soundEnabled = document.getElementById('sound-enabled').checked;
+
+  var soundVol = parseFloat(document.getElementById('sound-volume').value);
+  config.soundVolume = soundVol;
+  Audio.setAnswerVolume(soundVol);
+  document.getElementById('sound-volume-val').textContent = Math.round(soundVol * 100) + '%';
+
+  var soundOff = parseInt(document.getElementById('sound-offset').value) || 0;
+  config.soundOffset = soundOff;
+  document.getElementById('sound-offset-val').textContent = soundOff + 'ms';
+
+  Audio.setAnswerEnabled(config.soundEnabled);
+
+  if (typeof saveSettings === 'function') saveSettings();
+}
+
+function onHiSpeedChange() {
+  var v = parseFloat(document.getElementById('hi-speed-slider').value);
+  userHiSpeed = v;
+  document.getElementById('hi-speed-value').textContent = v.toFixed(2);
+  document.getElementById('hi-speed-display').textContent = v.toFixed(2);
+  if (typeof saveSettings === 'function') saveSettings();
+}
+
+function onPlaybackSpeedChange() {
+  var v = parseFloat(document.getElementById('playback-speed').value);
+  config.playbackSpeed = v;
+  state.playbackSpeed = v;
+  document.getElementById('playback-speed-display').textContent = v.toFixed(2) + 'x';
+}
+
+function onMusicVolumeChange() {
+  var vol = parseFloat(document.getElementById('music-volume').value);
+  config.musicVolume = vol;
+  setMusicVolume(vol);
+  document.getElementById('music-volume-val').textContent = Math.round(vol * 100) + '%';
+}
+
+function onMusicOffsetChange() {
+  var off = parseInt(document.getElementById('music-offset').value) || 0;
+  config.musicOffset = off;
+  document.getElementById('music-offset-val').textContent = off + 'ms';
+  if (typeof saveSettings === 'function') saveSettings();
+}
+
+function updatePlayBtn() {
+  var btn = document.getElementById('play-btn');
+  if (btn) btn.textContent = state.isPlaying ? '⏸' : '▶';
+}
+
+function syncHiSpeedToDom() {
+  var v = userHiSpeed;
+  document.getElementById('hi-speed-value').textContent = v.toFixed(2);
+  document.getElementById('hi-speed-display').textContent = v.toFixed(2);
+  var slider = document.getElementById('hi-speed-slider');
+  if (slider) slider.value = v;
+  if (typeof saveSettings === 'function') saveSettings();
+}
+
+var NoteCountGraph = (function() {
+  var BAR_MAX_HEIGHT = 28;
+  var BUCKET_DURATION_MS = 500;
+  var SEEK_THROTTLE = 32;
+
+  var container, graphBars, timeLabelsEl, timeMarkersBars, timeMarkersRuler;
+  var measureTicks, measureLabels;
+  var playhead, playheadLabel;
+  var isDragging = false, wasPlaying = false;
+  var totalDurationMs = 0, maxMeasure = 0, maxBeats = 0;
+  var noteData = null, bpmEvents = null, defaultBpm = 120;
+  var beatsPerMeasure = 4;
+  var currentBeats = 0;
+  var animFrame = null;
+
+  function init() {
+    container = document.getElementById('note-count-bar');
+    if (!container) return;
+    graphBars = container.querySelector('.nc-graph-bars');
+    timeLabelsEl = container.querySelector('.nc-graph-area .nc-time-labels');
+    timeMarkersBars = container.querySelector('.nc-graph-area .nc-time-markers');
+    timeMarkersRuler = container.querySelector('.nc-measure-ruler .nc-time-markers');
+    measureTicks = container.querySelector('.nc-measure-ticks');
+    measureLabels = container.querySelector('.nc-measure-labels');
+    playhead = container.querySelector('.nc-playhead');
+    playheadLabel = container.querySelector('.nc-playhead-label');
+
+    container.addEventListener('mousedown', onMouseDown);
+    container.addEventListener('touchstart', onTouchStart, { passive: false });
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    document.addEventListener('touchend', onMouseUp);
+    document.addEventListener('touchcancel', onMouseUp);
+  }
+
+  function calculateBuckets(notes, durationMs) {
+    if (!notes || !notes.length || durationMs <= 0) return [];
+    var count = Math.ceil(durationMs / BUCKET_DURATION_MS);
+    var buckets = new Array(count);
+    for (var i = 0; i < count; i++) {
+      buckets[i] = { tap: 0, hold: 0, slide: 0, touch: 0, brk: 0, total: 0 };
+    }
+    for (var n = 0; n < notes.length; n++) {
+      var note = notes[n];
+      var idx = Math.floor(note.timingMs / BUCKET_DURATION_MS);
+      if (idx < 0 || idx >= count) continue;
+      var b = buckets[idx];
+      if (note.type === 'tap' && note.isBreak) { b.brk++; b.total++; }
+      else if (note.type === 'tap') { b.tap++; b.total++; }
+      else if (note.type === 'hold' && note.noteType === 'start') { b.hold++; b.total++; }
+      else if (note.type === 'slide' && note.noteType === 'start') { b.slide++; b.total++; }
+      else if (note.type === 'touch' && (note.noteType === 'start' || note.isTouchHoldStart)) { b.touch++; b.total++; }
+    }
+    return buckets;
+  }
+
+  function getMaxCount(buckets) {
+    var max = 0;
+    for (var i = 0; i < buckets.length; i++) {
+      if (buckets[i].total > max) max = buckets[i].total;
+    }
+    return max || 1;
+  }
+
+  function buildGraph(data, totalMeas, beatsPerMeas) {
+     if (!container) init();
+     if (!container || !data || !data.notes) return;
+     try {
+
+    noteData = data;
+    bpmEvents = data.bpmEvents || null;
+    defaultBpm = data.bpm || 120;
+    beatsPerMeasure = beatsPerMeas || 4;
+    maxMeasure = Math.max(0, totalMeas - 1);
+    maxBeats = maxMeasure * beatsPerMeasure;
+    totalDurationMs = beatsToMs(maxBeats, bpmEvents, defaultBpm);
+
+    var buckets = calculateBuckets(data.notes, totalDurationMs);
+    if (!buckets.length) return;
+
+    var maxCount = getMaxCount(buckets);
+
+    var barsHtml = '';
+    for (var i = 0; i < buckets.length; i++) {
+      var b = buckets[i];
+      if (b.total === 0) {
+        barsHtml += '<div class="nc-bar-empty"></div>';
+        continue;
+      }
+      var ratio = b.total / maxCount;
+      var h = Math.max(2, ratio * BAR_MAX_HEIGHT);
+      var parts = [];
+      if (b.tap > 0) parts.push('<div style="flex:' + b.tap + ';width:100%;background:#FFD700"></div>');
+      if (b.hold > 0) parts.push('<div style="flex:' + b.hold + ';width:100%;background:#FF8C00"></div>');
+      if (b.slide > 0) parts.push('<div style="flex:' + b.slide + ';width:100%;background:#00CED1"></div>');
+      if (b.touch > 0) parts.push('<div style="flex:' + b.touch + ';width:100%;background:#0080FF"></div>');
+      if (b.brk > 0) parts.push('<div style="flex:' + b.brk + ';width:100%;background:#ff69b4"></div>');
+      barsHtml += '<div class="nc-bar" style="height:' + h + 'px">' + parts.join('') + '</div>';
+    }
+    graphBars.innerHTML = barsHtml;
+
+    var timeMarkersHtml = '';
+    var timeLabelsHtml = '';
+    var step = 30000;
+    var totalSteps = Math.ceil(totalDurationMs / step);
+    for (var t = 1; t <= totalSteps; t++) {
+      var ms = t * step;
+      var pct = (ms / totalDurationMs) * 100;
+      if (pct >= 100) break;
+      timeMarkersHtml += '<div class="nc-time-marker" style="left:' + pct + '%"></div>';
+      var min = Math.floor(ms / 60000);
+      var sec = Math.floor((ms % 60000) / 1000);
+      var label = min + ':' + (sec < 10 ? '0' : '') + sec;
+      timeLabelsHtml += '<div class="nc-time-label" style="left:' + pct + '%;transform:translateX(-50%)">' + label + '</div>';
+    }
+    timeMarkersBars.innerHTML = timeMarkersHtml;
+    timeMarkersRuler.innerHTML = timeMarkersHtml;
+    timeLabelsEl.innerHTML = timeLabelsHtml;
+
+    var tickStep = 5;
+    if (maxMeasure > 200) tickStep = 20;
+    else if (maxMeasure > 100) tickStep = 10;
+    else if (maxMeasure <= 50) tickStep = 5;
+    var ticksHtml = '';
+    for (var m = 0; m <= maxMeasure; m++) {
+      var pct = maxMeasure > 0 ? (m / maxMeasure) * 100 : 0;
+      var cls;
+      if (m % 10 === 0) cls = 'major';
+      else if (m % 5 === 0) cls = 'medium';
+      else cls = 'small';
+      ticksHtml += '<div class="nc-measure-tick ' + cls + '" style="left:' + pct + '%"></div>';
+    }
+    measureTicks.innerHTML = ticksHtml;
+
+    var labelStep = 10;
+    if (maxMeasure > 200) labelStep = 20;
+    else if (maxMeasure > 100) labelStep = 10;
+    else if (maxMeasure > 50) labelStep = 5;
+    else labelStep = 5;
+    var labelsHtml = '';
+    for (var ml = 0; ml <= maxMeasure; ml += labelStep) {
+      var pct = maxMeasure > 0 ? (ml / maxMeasure) * 100 : 0;
+      var tform = 'translateX(' + (pct === 0 ? '0' : pct >= 99 ? '-100%' : '-50%') + ')';
+      labelsHtml += '<div class="nc-measure-label" style="left:' + pct + '%;transform:' + tform + '">' + ml + '</div>';
+    }
+    measureLabels.innerHTML = labelsHtml;
+
+    currentBeats = 0;
+    updatePlayheadVisual(0);
+    container.style.display = '';
+    } catch (e) {
+      console.error('NoteCountGraph buildGraph error:', e);
+      container.style.display = 'none';
+    }
+  }
+
+  function updatePlayheadVisual(pct) {
+    if (!playhead) return;
+    playhead.style.transform = 'translateX(calc(' + pct.toFixed(2) + 'cqw - 1px))';
+    if (playheadLabel) {
+      playheadLabel.style.transform = 'translateX(calc(' + pct.toFixed(2) + 'cqw - 50%))';
+      var measure = Math.floor(currentBeats / beatsPerMeasure);
+      playheadLabel.textContent = measure;
+    }
+  }
+
+  function updatePlayhead(beats) {
+    currentBeats = beats;
+    if (!noteData || totalDurationMs <= 0) return;
+    var ms = beatsToMs(beats, bpmEvents, defaultBpm);
+    var pct = Math.min(100, Math.max(0, (ms / totalDurationMs) * 100));
+    updatePlayheadVisual(pct);
+  }
+
+  function startPlayheadAnimation() {
+    stopPlayheadAnimation();
+    function tick() {
+      if (!noteData || totalDurationMs <= 0) return;
+      if (typeof getCurrentPreciseTime === 'function') {
+        currentBeats = getCurrentPreciseTime();
+      }
+      var ms = beatsToMs(currentBeats, bpmEvents, defaultBpm);
+      var pct = Math.min(100, Math.max(0, (ms / totalDurationMs) * 100));
+      updatePlayheadVisual(pct);
+      animFrame = requestAnimationFrame(tick);
+    }
+    animFrame = requestAnimationFrame(tick);
+  }
+
+  function stopPlayheadAnimation() {
+    if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+  }
+
+  function calculateSeek(clientX) {
+    if (!container || !noteData || totalDurationMs <= 0) return null;
+    var rect = container.getBoundingClientRect();
+    var x = Math.max(0, Math.min(clientX - rect.left, rect.width));
+    var pct = (x / rect.width) * 100;
+    var targetMs = (pct / 100) * totalDurationMs;
+    var targetBeats = msToBeats(targetMs, bpmEvents, defaultBpm);
+    var clamped = Math.max(0, Math.min(maxBeats, targetBeats));
+    var measure = Math.floor(clamped / beatsPerMeasure);
+    return { percent: pct, beats: clamped, measure: measure };
+  }
+
+  function seekToPosition(clientX, immediate) {
+    var pos = calculateSeek(clientX);
+    if (!pos) return;
+    currentBeats = pos.beats;
+    updatePlayheadVisual(pos.percent);
+    if (immediate) {
+      if (typeof seekToBeat === 'function') seekToBeat(pos.beats, true);
+    } else {
+      if (typeof seekToBeat === 'function') seekToBeat(pos.beats, false);
+    }
+  }
+
+  function onMouseDown(e) {
+    e.preventDefault();
+    isDragging = true;
+    wasPlaying = typeof isPlaying === 'function' ? isPlaying() : false;
+    if (wasPlaying && typeof pausePlayback === 'function') pausePlayback();
+    seekToPosition(e.clientX, true);
+  }
+
+  function onTouchStart(e) {
+    if (e.touches.length !== 1) return;
+    e.preventDefault();
+    isDragging = true;
+    wasPlaying = typeof isPlaying === 'function' ? isPlaying() : false;
+    if (wasPlaying && typeof pausePlayback === 'function') pausePlayback();
+    seekToPosition(e.touches[0].clientX, true);
+  }
+
+  function onMouseMove(e) {
+    if (!isDragging) return;
+    seekToPosition(e.clientX, false);
+  }
+
+  function onTouchMove(e) {
+    if (!isDragging || e.touches.length !== 1) return;
+    e.preventDefault();
+    seekToPosition(e.touches[0].clientX, false);
+  }
+
+  function onMouseUp() {
+    if (!isDragging) return;
+    isDragging = false;
+    if (wasPlaying && typeof resumePlayback === 'function') {
+      wasPlaying = false;
+      requestAnimationFrame(function() { resumePlayback(); });
+    }
+  }
+
+  function show() { if (container) container.style.display = ''; }
+  function hide() { if (container) container.style.display = 'none'; }
+
+  return {
+    init: init,
+    buildGraph: buildGraph,
+    updatePlayhead: updatePlayhead,
+    startPlayheadAnimation: startPlayheadAnimation,
+    stopPlayheadAnimation: stopPlayheadAnimation,
+    show: show,
+    hide: hide
+  };
+})();
+
+NoteCountGraph.init();
+setInterval(updatePlayBtn, 200);
+</script>
+</body>
+</html>
